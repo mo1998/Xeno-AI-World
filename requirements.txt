@@ -7,4 +7,5 @@ langchain==1.2.10
 langgraph==1.0.10
 langchain-openai
 PyYAML
+streamlit
 vllm
