@@ -1,0 +1,25 @@
+# Project Specific
+GEMINI.md
+test_vllm.py
+vllm_run.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Conda
+.conda/
+
+# IDEs
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

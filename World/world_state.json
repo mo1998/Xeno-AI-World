@@ -1,0 +1,17 @@
+{
+    "tiles": {
+        "8,2": {
+            "name": "farm",
+            "type": "static"
+        },
+        "29,9": {
+            "name": "tower",
+            "type": "static"
+        }
+    },
+    "resources": {
+        "energy": 52.05826564878225
+    },
+    "production_rate": 1.0,
+    "is_running": false
+}

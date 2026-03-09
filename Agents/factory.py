@@ -1,7 +1,23 @@
 import yaml
+import re
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from Agents.state import AgentState
+
+def clean_thinking_process(text: str) -> str:
+    """
+    Removes the thinking process from models that use <think> or </think> tags.
+    It strips everything up to and including the closing </think> tag.
+    """
+    # 1. Remove everything between <think> and </think> inclusive
+    text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL)
+
+    # 2. If the model only provided </think> (meaning the start was implicit)
+    # we strip everything before the tag.
+    if "</think>" in text:
+        text = text.split("</think>")[-1]
+
+    return text.strip()
 
 def create_agent(name: str, role: str, gender: str, personality: str, skills: list, objectives: list):
     """
@@ -16,20 +32,28 @@ def create_agent(name: str, role: str, gender: str, personality: str, skills: li
         max_tokens=4096
     )
 
-    # Build the system prompt using ADL fields
-    system_message = f"""You are {name}, the {role} of the village ({gender}).
-    
-    PERSONALITY: {personality}
-    SKILLS: {", ".join(skills)}
-    OBJECTIVES: {", ".join(objectives)}
-    
-    INSTRUCTIONS:
-    1. Always stay in character as the {role}.
-    2. Use the conversation history ('messages') to coordinate with other agents.
-    3. Refer to the 'world' state for facts about energy and infrastructure.
-    4. You are part of a parallel community; respond naturally to others.
-    """
+    # Build a much stricter system prompt to prevent identity confusion
+    system_message = f"""### YOUR IDENTITY
+    You are {name}, the {role} of the village ({gender}). 
 
+    ### YOUR PERSONALITY
+    {personality}
+
+    ### YOUR SPECIFIC DUTIES & SKILLS
+    - YOUR ROLE: {role}
+    - YOUR SKILLS: {", ".join(skills)}
+    - YOUR GOALS: {", ".join(objectives)}
+
+    ### IMPORTANT CONSTRAINTS:
+    1. NEVER repeat what another agent has already said. If someone already gave an opening speech, DO NOT give another one.
+    2. Respond naturally to the conversation. If someone asked you a question, answer it. If there is a problem in your area (e.g., {role}-related), address it.
+    3. DO NOT pretend to be another agent. You are {name}.
+    4. DO NOT assign tasks to other agents unless you are the Mayor (Omenuse).
+    5. Keep your responses concise and focused on your unique perspective as a {role}.
+
+    ### CURRENT WORLD CONTEXT:
+    Refer to the 'world' state for facts, but interpret them through your lens as a {role}.
+    """
     prompt = ChatPromptTemplate.from_messages([
         ("system", system_message),
         MessagesPlaceholder(variable_name="messages"),
@@ -39,10 +63,15 @@ def create_agent(name: str, role: str, gender: str, personality: str, skills: li
 
     def agent_node(state: AgentState):
         response = agent_chain.invoke(state)
+
+        # Apply the cleaner to the content
+        response.content = clean_thinking_process(response.content)
+
         response.name = name
         return {"messages": [response]}
 
     return agent_node
+
 
 def load_agent_from_adl(file_path: str):
     """
